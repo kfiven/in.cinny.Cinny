@@ -4,12 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       dependency:
-        description: Select dependency to upgrade
+        description: Select submodule to upgrade
         required: true
         type: choice
         options:
-          - actions/checkout
-          - actions/setup-python
           - flatpak-builder-tools
           - shared-modules
 
@@ -29,34 +27,7 @@ jobs:
           submodules: recursive
           token: ${{ github.token }}
 
-      - name: Update GitHub Action dependency
-        if: inputs.dependency != 'flatpak-builder-tools' && inputs.dependency != 'shared-modules'
-        env:
-          DEPENDENCY: ${{ inputs.dependency }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          VERSION=$(gh api "repos/${DEPENDENCY}/releases/latest" --jq '.tag_name' 2>/dev/null || true)
-
-          if [ -z "$VERSION" ]; then
-            VERSION=$(gh api "repos/${DEPENDENCY}/tags" --jq '.[0].name')
-          fi
-
-          if [ -z "$VERSION" ]; then
-            echo "Could not find a release or tag for $DEPENDENCY"
-            exit 1
-          fi
-
-          echo "Updating $DEPENDENCY to $VERSION"
-
-          while IFS= read -r -d '' file; do
-            sed -i -E \
-              "s|(uses:[[:space:]]*${DEPENDENCY//\//\\/})@[^[:space:]#]+|\1@${VERSION}|g" "$file"
-          done < <(git ls-files -z '*.yml' '*.yaml')
-
-          git diff
-
       - name: Update submodule
-        if: inputs.dependency == 'flatpak-builder-tools' || inputs.dependency == 'shared-modules'
         env:
           DEPENDENCY: ${{ inputs.dependency }}
         run: |
